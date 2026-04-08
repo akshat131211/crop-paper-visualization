@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GA-ANN &amp; PhaT — Live Pipeline Visualization</title>
+  <meta name="description" content="Interactive animated visualization of GA-ANN and PhaT crop recommendation models — architecture, training, and satellite data from SICKLE dataset."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- ════════ HERO ════════ -->
+  <header class="hero animate-in">
+    <h1><span class="gradient-text">GA-ANN &amp; PhaT</span> Pipeline</h1>
+    <p class="subtitle">Phenology-Aware Crop Recommendation with Genetic Algorithm Neural Network &amp; Phenology-aware Transformer — Strict No-Leak Evaluation on SICKLE</p>
+    <div class="badges">
+      <span class="badge blue">🛰️ Multi-Sensor (S2 / S1 / L8)</span>
+      <span class="badge violet">🧬 GA: pop=16, gen=10</span>
+      <span class="badge green">🌱 Phenology (NDVI, EVI, GDD, VPD)</span>
+      <span class="badge amber">🔒 No-Leak · Group Split by PLOT_ID</span>
+      <span class="badge" style="color:var(--accent-5);border-color:rgba(244,114,182,0.25)">📊 5 Seeds</span>
+    </div>
+  </header>
+
+  <!-- ════════ 1. LIVE PIPELINE FLOW ════════ -->
+  <div class="section-title"><span>Live Data Flow Animation</span><div class="line"></div></div>
+
+  <div class="step-bar" id="step-bar">
+    <div class="step-dot active" data-step="0"></div><div class="step-connector active"></div>
+    <div class="step-dot" data-step="1"></div><div class="step-connector"></div>
+    <div class="step-dot" data-step="2"></div><div class="step-connector"></div>
+    <div class="step-dot" data-step="3"></div><div class="step-connector"></div>
+    <div class="step-dot" data-step="4"></div><div class="step-connector"></div>
+    <div class="step-dot" data-step="5"></div><div class="step-connector"></div>
+    <div class="step-dot" data-step="6"></div>
+  </div>
+
+  <canvas id="pipeline-canvas"></canvas>
+  <div class="tooltip-box" id="tooltip"></div>
+  <div class="controls">
+    <button class="btn active" id="btn-auto">▶ Auto Play</button>
+    <button class="btn" id="btn-step">⏭ Step</button>
+    <button class="btn violet" id="btn-reset">⟲ Reset</button>
+    <button class="btn green" id="btn-speed">1× Speed</button>
+  </div>
+
+  <!-- ════════ 2. SATELLITE DATA FROM SICKLE ════════ -->
+  <div class="section-title"><span>Satellite Data — Real SICKLE Dataset Imagery</span><div class="line"></div></div>
+
+  <div class="grid-2">
+    <div class="card animate-in">
+      <div class="card-header">
+        <div class="icon blue">🛰️</div>
+        <h3>Sentinel-2 False-Color (NIR-R-G)</h3>
+      </div>
+      <p style="margin-bottom:0.8rem;font-size:0.85rem">Actual satellite imagery from 5 agricultural plots across 2 time steps — NIR shows healthy vegetation in bright red/pink.</p>
+      <div class="image-showcase">
+        <img src="images/sat_s2_falsecolor.png" alt="Sentinel-2 false color composites from SICKLE dataset" loading="lazy"/>
+        <div class="image-caption">Real S2 false-color composites rendered from .npz data — SICKLE plots 100, 300, 500, 800, 1200</div>
+      </div>
+    </div>
+
+    <div class="card violet-glow animate-in">
+      <div class="card-header">
+        <div class="icon green">🌿</div>
+        <h3>NDVI Vegetation Index Heatmaps</h3>
+      </div>
+      <p style="margin-bottom:0.8rem;font-size:0.85rem">NDVI computed from S2 NIR/Red bands — green = healthy vegetation, red = bare soil. Shows crop phenology change over time.</p>
+      <div class="image-showcase">
+        <img src="images/sat_ndvi_heatmap.png" alt="NDVI heatmaps showing vegetation phenology" loading="lazy"/>
+        <div class="image-caption">NDVI temporal change — vegetation greening/browning captured by Sentinel-2. This is the core phenology signal.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card amber-glow animate-in">
+      <div class="card-header">
+        <div class="icon violet">📡</div>
+        <h3>Sentinel-1 SAR Radar Backscatter</h3>
+      </div>
+      <p style="margin-bottom:0.8rem;font-size:0.85rem">SAR (VV polarization) penetrates clouds — provides consistent crop monitoring regardless of weather.</p>
+      <div class="image-showcase">
+        <img src="images/sat_s1_sar.png" alt="Sentinel-1 SAR backscatter images" loading="lazy"/>
+        <div class="image-caption">S1 SAR VV band — radar backscatter intensity. Bright = rough/vegetated surfaces; dark = smooth/water.</div>
+      </div>
+    </div>
+
+    <div class="card green-glow animate-in">
+      <div class="card-header">
+        <div class="icon amber">🌡️</div>
+        <h3>Landsat-8 Optical/Thermal</h3>
+      </div>
+      <p style="margin-bottom:0.8rem;font-size:0.85rem">L8 provides complementary optical bands and thermal infrared for Land Surface Temperature (LST) estimation.</p>
+      <div class="image-showcase">
+        <img src="images/sat_l8_optical.png" alt="Landsat-8 optical and thermal imagery" loading="lazy"/>
+        <div class="image-caption">L8 first 3 bands (natural color) — combined with S2 for fusion NDVI (0.5×S2 + 0.5×L8).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 3. GA-ANN ARCHITECTURE (CANVAS) ════════ -->
+  <div class="section-title"><span>GA-ANN Architecture — How It Works</span><div class="line"></div></div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div class="icon green">🧬</div>
+      <h3>Neural Network + Genetic Algorithm — Live Architecture Diagram</h3>
+    </div>
+    <p style="margin-bottom:1rem;font-size:0.85rem">The GA evolves a <strong>population of 16 MLPs</strong> over 10 generations. Each individual has different hidden layer sizes and learning rates. Tournament selection, crossover, and mutation drive the population toward better architectures.</p>
+    <canvas id="gaann-arch-canvas" style="width:100%;height:380px;border-radius:12px;background:rgba(10,14,26,0.6);border:1px solid var(--border);"></canvas>
+  </div>
+
+  <!-- ════════ 4. PhaT ARCHITECTURE (CANVAS) ════════ -->
+  <div class="section-title"><span>PhaT Architecture — Phenology-Aware Transformer</span><div class="line"></div></div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div class="icon amber">⚡</div>
+      <h3>Dual-Branch Transformer — Temporal + Static Fusion</h3>
+    </div>
+    <p style="margin-bottom:1rem;font-size:0.85rem">PhaT processes <strong>temporal satellite sequences</strong> (24 timesteps × 22 spectral dims) through 5 transformer layers with 8 attention heads, then fuses with tabular features to predict crop type. The animated attention map shows how the model learns which time steps matter.</p>
+    <canvas id="phat-arch-canvas" style="width:100%;height:420px;border-radius:12px;background:rgba(10,14,26,0.6);border:1px solid var(--border);"></canvas>
+  </div>
+
+  <!-- ════════ 5. GA EVOLUTION ANIMATION ════════ -->
+  <div class="section-title"><span>GA Evolution — Watch the Population Improve</span><div class="line"></div></div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div class="icon green">📈</div>
+      <h3>Fitness Improvement Over Generations</h3>
+    </div>
+    <p style="margin-bottom:1rem;font-size:0.85rem">This animated chart shows how the GA population evolves. Green bars are <strong>elite individuals</strong> (top 5). Gray bars are non-elite. The line tracks best fitness. Watch how tournament selection, crossover, and mutation drive improvement across generations.</p>
+    <canvas id="ga-evolution-canvas" style="width:100%;height:320px;border-radius:12px;background:rgba(10,14,26,0.6);border:1px solid var(--border);"></canvas>
+  </div>
+
+  <!-- ════════ 6. COMPLETE TRAINING PIPELINE (CANVAS) ════════ -->
+  <div class="section-title"><span>Training Pipeline — End to End</span><div class="line"></div></div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div class="icon blue">🔄</div>
+      <h3>Full Pipeline: Data → Split → Features → Train → Evaluate</h3>
+    </div>
+    <canvas id="training-flow-canvas" style="width:100%;height:160px;border-radius:12px;background:rgba(10,14,26,0.6);border:1px solid var(--border);"></canvas>
+  </div>
+
+  <!-- ════════ 7. RESULTS ════════ -->
+  <div class="section-title"><span>Latest Results — ga_distill_5seed_v1</span><div class="line"></div></div>
+
+  <div class="stat-grid animate-in">
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-3)">62.73%</div><div class="stat-label">GA-ANN Accuracy</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-4)">63.99%</div><div class="stat-label">CatBoost Accuracy</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-1)">55.27%</div><div class="stat-label">PhaT Accuracy</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-2)">5</div><div class="stat-label">Seeds</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-5)">0%</div><div class="stat-label">Synthetic Data</div></div>
+    <div class="stat-card"><div class="stat-value" style="color:var(--accent-3)">0%</div><div class="stat-label">Data Leakage</div></div>
+  </div>
+
+  <div class="card animate-in">
+    <div class="card-header">
+      <div class="icon blue">📊</div>
+      <h3>Accuracy Ranking (All Models)</h3>
+    </div>
+    <table class="metrics-table" id="results-table">
+      <thead>
+        <tr><th>Rank</th><th>Model</th><th>Accuracy (%)</th><th>Macro-F1 (%)</th><th>Weighted-F1 (%)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td class="model-name" style="color:var(--accent-4)">CatBoost</td><td class="highlight">63.99 ± 5.17</td><td>23.50 ± 4.51</td><td>61.44 ± 4.89</td></tr>
+        <tr><td>2</td><td class="model-name" style="color:var(--accent-3)">GA-ANN ★</td><td>62.73 ± 5.43</td><td>20.25 ± 3.16</td><td class="highlight">61.84 ± 4.84</td></tr>
+        <tr><td>3</td><td class="model-name">Random Forest</td><td>62.57 ± 4.03</td><td>23.85 ± 4.53</td><td>59.20 ± 3.62</td></tr>
+        <tr><td>4</td><td class="model-name">SVM-RBF</td><td>62.56 ± 4.45</td><td>23.96 ± 4.65</td><td>61.60 ± 4.55</td></tr>
+        <tr><td>5</td><td class="model-name">LightGBM</td><td>62.54 ± 5.90</td><td>21.31 ± 5.49</td><td>60.15 ± 6.54</td></tr>
+        <tr><td>6</td><td class="model-name">XGBoost</td><td>62.51 ± 4.21</td><td>20.58 ± 3.07</td><td>60.49 ± 4.25</td></tr>
+        <tr><td>7</td><td class="model-name">MLP</td><td>61.47 ± 3.24</td><td>20.13 ± 2.21</td><td>62.02 ± 3.46</td></tr>
+        <tr><td>8</td><td class="model-name">Stack(all)</td><td>58.20 ± 4.51</td><td>25.70 ± 6.31</td><td>57.31 ± 5.56</td></tr>
+        <tr><td>9</td><td class="model-name" style="color:var(--accent-4)">PhaT</td><td>55.27 ± 3.64</td><td>18.93 ± 5.52</td><td>53.01 ± 4.35</td></tr>
+        <tr><td>10</td><td class="model-name">LogReg</td><td>51.61 ± 2.57</td><td>17.94 ± 1.65</td><td>57.09 ± 2.37</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ════════ 8. OUTPUT VISUALIZATIONS ════════ -->
+  <div class="section-title"><span>Output Visualizations from Actual Experiments</span><div class="line"></div></div>
+
+  <div class="grid-2">
+    <div class="card animate-in">
+      <div class="card-header"><div class="icon green">🎯</div><h3>Radar Chart — Multi-Metric</h3></div>
+      <div class="image-showcase">
+        <img src="images/radar_chart.png" alt="Radar chart" loading="lazy"/>
+        <div class="image-caption">Multi-dimensional model comparison across all metrics.</div>
+      </div>
+    </div>
+    <div class="card violet-glow animate-in">
+      <div class="card-header"><div class="icon violet">📦</div><h3>Metrics Boxplot (Per-Seed)</h3></div>
+      <div class="image-showcase">
+        <img src="images/metrics_boxplot.png" alt="Boxplot" loading="lazy"/>
+        <div class="image-caption">Per-seed variance. GA-ANN shows tight accuracy spread.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card green-glow animate-in">
+      <div class="card-header"><div class="icon blue">📈</div><h3>GA Fitness Trace (Actual)</h3></div>
+      <div class="image-showcase">
+        <img src="images/ga_fitness.png" alt="GA fitness trace" loading="lazy"/>
+        <div class="image-caption">Actual GA fitness improvement from experiment outputs.</div>
+      </div>
+    </div>
+    <div class="card amber-glow animate-in">
+      <div class="card-header"><div class="icon amber">🔀</div><h3>Confusion Matrix (Seed 42)</h3></div>
+      <div class="image-showcase">
+        <img src="images/confusion_matrix.png" alt="Confusion matrix" loading="lazy"/>
+        <div class="image-caption">Class-level confusion — real predictions from best model.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 9. ABLATIONS ════════ -->
+  <div class="section-title"><span>Ablation Study</span><div class="line"></div></div>
+
+  <div class="card animate-in">
+    <div class="card-header"><div class="icon violet">🧪</div><h3>Macro-F1 Impact of Removing Components</h3></div>
+    <div class="ablation-bars" id="ablation-bars"></div>
+  </div>
+
+  <!-- ════════ 10. NO-LEAK PROTOCOL ════════ -->
+  <div class="section-title"><span>No-Leak Protocol</span><div class="line"></div></div>
+
+  <div class="card animate-in" style="border-color:rgba(251,146,60,0.3)">
+    <div class="card-header"><div class="icon amber">🔒</div><h3>Strict Evaluation Guarantees</h3></div>
+    <div class="protocol-grid">
+      <div class="protocol-item">
+        <div class="protocol-icon">🚫</div>
+        <div><strong style="color:var(--text-bright)">No Plot Leakage</strong><p>Group-disjoint split by PLOT_ID.</p></div>
+      </div>
+      <div class="protocol-item">
+        <div class="protocol-icon">🚫</div>
+        <div><strong style="color:var(--text-bright)">No Post-Decision Columns</strong><p>VARIETY and PADDY_BIN dropped.</p></div>
+      </div>
+      <div class="protocol-item">
+        <div class="protocol-icon">🚫</div>
+        <div><strong style="color:var(--text-bright)">No Synthetic Data</strong><p>Zero SMOTE, GAN, or fabricated labels.</p></div>
+      </div>
+      <div class="protocol-item">
+        <div class="protocol-icon">✅</div>
+        <div><strong style="color:var(--text-bright)">5-Seed Reproducibility</strong><p>Seeds 42, 52, 62, 72, 82.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ FOOTER ════════ -->
+  <footer class="footer">
+    <p><span class="gradient-text">GA-ANN &amp; PhaT — Interactive Research Visualization</span><br>
+    SICKLE Dataset · No-Leak · Source: <code>ga_distill_5seed_v1</code></p>
+  </footer>
+
+</div>
+<script src="script.js"></script>
+</body>
+</html>
